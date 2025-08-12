@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Excel文件解析器</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      background: white;
+      border-radius: 15px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+      overflow: hidden;
+    }
+
+    .header {
+      background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+      color: white;
+      padding: 30px;
+      text-align: center;
+    }
+
+    .header h1 {
+      font-size: 2.5rem;
+      margin-bottom: 10px;
+      font-weight: 300;
+    }
+
+    .header p {
+      font-size: 1.1rem;
+      opacity: 0.9;
+    }
+
+    .upload-section {
+      padding: 40px;
+      text-align: center;
+      border-bottom: 1px solid #eee;
+    }
+
+    .file-input-wrapper {
+      position: relative;
+      display: inline-block;
+      margin-bottom: 20px;
+    }
+
+    .file-input {
+      position: absolute;
+      opacity: 0;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+    }
+
+    .file-input-button {
+      display: inline-block;
+      padding: 15px 30px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border-radius: 50px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      font-size: 1.1rem;
+      font-weight: 500;
+      border: none;
+      box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+    }
+
+    .file-input-button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6);
+    }
+
+    .file-info {
+      margin-top: 15px;
+      color: #666;
+      font-size: 0.9rem;
+    }
+
+    .sheets-tabs {
+      display: flex;
+      background: #f8f9fa;
+      border-bottom: 1px solid #dee2e6;
+      overflow-x: auto;
+      padding: 0 20px;
+    }
+
+    .sheet-tab {
+      padding: 15px 25px;
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      color: #666;
+      font-size: 1rem;
+      white-space: nowrap;
+      transition: all 0.3s ease;
+      border-bottom: 3px solid transparent;
+    }
+
+    .sheet-tab:hover {
+      background: #e9ecef;
+      color: #495057;
+    }
+
+    .sheet-tab.active {
+      color: #4facfe;
+      border-bottom-color: #4facfe;
+      background: white;
+    }
+
+    .content-section {
+      padding: 30px;
+      min-height: 400px;
+    }
+
+    .table-container {
+      overflow: auto;
+      max-height: 600px;
+      border: 1px solid #dee2e6;
+      border-radius: 8px;
+      background: white;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+
+    th,
+    td {
+      padding: 12px 15px;
+      text-align: left;
+      border-bottom: 1px solid #dee2e6;
+      border-right: 1px solid #dee2e6;
+    }
+
+    th {
+      background: #f8f9fa;
+      font-weight: 600;
+      color: #495057;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    tr:hover {
+      background: #f8f9fa;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: #6c757d;
+    }
+
+    .empty-state svg {
+      width: 80px;
+      height: 80px;
+      margin-bottom: 20px;
+      opacity: 0.5;
+    }
+
+    .empty-state h3 {
+      margin-bottom: 10px;
+      color: #495057;
+    }
+
+    .loading {
+      display: none;
+      text-align: center;
+      padding: 40px;
+    }
+
+    .spinner {
+      border: 4px solid #f3f3f3;
+      border-top: 4px solid #4facfe;
+      border-radius: 50%;
+      width: 40px;
+      height: 40px;
+      animation: spin 1s linear infinite;
+      margin: 0 auto 20px;
+    }
+
+    @keyframes spin {
+      0% {
+        transform: rotate(0deg);
+      }
+
+      100% {
+        transform: rotate(360deg);
+      }
+    }
+
+    .stats {
+      display: flex;
+      justify-content: space-around;
+      background: #f8f9fa;
+      padding: 20px;
+      margin-bottom: 20px;
+      border-radius: 8px;
+    }
+
+    .stat-item {
+      text-align: center;
+    }
+
+    .stat-number {
+      font-size: 1.5rem;
+      font-weight: bold;
+      color: #4facfe;
+    }
+
+    .stat-label {
+      color: #6c757d;
+      font-size: 0.9rem;
+    }
+
+    @media (max-width: 768px) {
+      .header h1 {
+        font-size: 2rem;
+      }
+
+      .upload-section {
+        padding: 20px;
+      }
+
+      .content-section {
+        padding: 15px;
+      }
+
+      .stats {
+        flex-direction: column;
+        gap: 15px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>📊 Excel文件解析器</h1>
+      <p>上传Excel文件，快速查看和分析数据</p>
+    </div>
+
+    <div class="upload-section">
+      <div class="file-input-wrapper">
+        <input type="file" id="fileInput" class="file-input" accept=".xlsx,.xls,.csv" />
+        <button class="file-input-button">
+          📁 选择Excel文件
+        </button>
+      </div>
+      <div class="file-info">
+        支持格式：.xlsx, .xls, .csv
+      </div>
+    </div>
+
+    <div class="loading" id="loading">
+      <div class="spinner"></div>
+      <p>正在解析文件...</p>
+    </div>
+
+    <div class="sheets-tabs" id="sheetsTabs" style="display: none;"></div>
+
+    <div class="content-section">
+      <div class="empty-state" id="emptyState">
+        <svg viewBox="0 0 24 24" fill="currentColor">
+          <path d="M14,2H6A2,2 0 0,0 4,4V20A2,2 0 0,0 6,22H18A2,2 0 0,0 20,20V8L14,2M18,20H6V4H13V9H18V20Z" />
+        </svg>
+        <h3>还没有上传文件</h3>
+        <p>请选择一个Excel文件开始解析</p>
+      </div>
+
+      <div id="dataContent" style="display: none;">
+        <div class="stats" id="stats"></div>
+
+
+        <div class="table-container">
+          <table id="dataTable">
+            <thead id="tableHead"></thead>
+            <tbody id="tableBody"></tbody>
+          </table>
+        </div>
+
+
+        <div id="fieldMappingSection"
+          style="display: none; margin-top: 20px; padding: 20px; background: #f8f9fa; border-radius: 8px; border: 1px solid #dee2e6;">
+          <h4 style="margin-bottom: 15px; color: #495057; display: flex; align-items: center;">
+            🔧 字段名称调整
+            <button id="toggleFieldMapping"
+              style="margin-left: auto; padding: 5px 10px; background: #6c757d; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 0.8rem;">
+              展开配置
+            </button>
+          </h4>
+          <div id="fieldMappingContent" style="display: none;">
+            <p style="margin-bottom: 15px; color: #6c757d; font-size: 0.9rem;">
+              您可以自定义导出时的字段名称，例如将"货号"映射为"barcode"
+            </p>
+            <div id="fieldMappingList" style="margin-bottom: 15px;">
+              <!-- 字段映射项将在这里动态生成 -->
+            </div>
+            <div style="text-align: center;">
+              <button id="addFieldMapping" class="file-input-button"
+                style="padding: 8px 16px; font-size: 0.9rem; margin-right: 10px;">
+                ➕ 添加映射
+              </button>
+              <button id="resetFieldMapping" class="file-input-button"
+                style="padding: 8px 16px; font-size: 0.9rem; background: #dc3545;">
+                🔄 重置默认
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div style="margin-top: 20px; text-align: center;">
+          <button id="exportArrayBtn" class="file-input-button" style="margin-right: 10px;">
+            📋 导出为数组格式
+          </button>
+          <button id="copyArrayBtn" class="file-input-button"
+            style="background: linear-gradient(135deg, #28a745 0%, #20c997 100%);">
+            📄 复制数组代码
+          </button>
+        </div>
+
+        <div id="arrayOutput" style="display: none; margin-top: 20px;">
+          <h3 style="margin-bottom: 15px; color: #495057;">数组格式输出：</h3>
+          <div
+            style="background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 8px; padding: 20px; max-height: 400px; overflow-y: auto;">
+            <pre id="arrayCode"
+              style="margin: 0; font-family: 'Courier New', monospace; font-size: 0.9rem; line-height: 1.4; white-space: pre-wrap; word-wrap: break-word;"></pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let workbook = null;
+    let currentSheet = null;
+
+    /**
+     * 初始化文件输入事件监听器
+     */
+    function initializeFileInput() {
+      const fileInput = document.getElementById('fileInput');
+      fileInput.addEventListener('change', handleFileSelect);
+    }
+
+    /**
+     * 处理文件选择事件
+     * @param {Event} event - 文件选择事件
+     */
+    function handleFileSelect(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      showLoading(true);
+
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          parseExcelFile(e.target.result, file.name);
+        } catch (error) {
+          console.error('解析文件时出错:', error);
+          alert('文件解析失败，请确保文件格式正确');
+          showLoading(false);
+        }
+      };
+
+      reader.readAsArrayBuffer(file);
+    }
+
+    /**
+     * 解析Excel文件
+     * @param {ArrayBuffer} data - 文件数据
+     * @param {string} fileName - 文件名
+     */
+    function parseExcelFile(data, fileName) {
+      try {
+        workbook = XLSX.read(data, { type: 'array' });
+
+        if (workbook.SheetNames.length === 0) {
+          throw new Error('文件中没有找到工作表');
+        }
+
+        createSheetTabs();
+        showSheet(workbook.SheetNames[0]);
+        showLoading(false);
+
+        console.log('文件解析成功:', fileName);
+      } catch (error) {
+        console.error('解析Excel文件时出错:', error);
+        alert('Excel文件解析失败: ' + error.message);
+        showLoading(false);
+      }
+    }
+
+    /**
+     * 创建工作表标签页
+     */
+    function createSheetTabs() {
+      const tabsContainer = document.getElementById('sheetsTabs');
+      tabsContainer.innerHTML = '';
+
+      workbook.SheetNames.forEach((sheetName, index) => {
+        const tab = document.createElement('button');
+        tab.className = 'sheet-tab';
+        tab.textContent = sheetName;
+        tab.onclick = () => showSheet(sheetName);
+
+        if (index === 0) {
+          tab.classList.add('active');
+        }
+
+        tabsContainer.appendChild(tab);
+      });
+
+      tabsContainer.style.display = 'flex';
+    }
+
+    /**
+     * 显示指定工作表的内容
+     * @param {string} sheetName - 工作表名称
+     */
+    function showSheet(sheetName) {
+      try {
+        currentSheet = sheetName;
+        const worksheet = workbook.Sheets[sheetName];
+
+        // 更新活动标签
+        updateActiveTab(sheetName);
+
+        // 转换为JSON数据
+        const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+
+        if (jsonData.length === 0) {
+          showEmptySheet();
+          return;
+        }
+
+        // 显示数据统计
+        showStats(jsonData);
+
+        // 渲染表格
+        renderTable(jsonData);
+
+        // 更新字段映射配置
+        updateFieldMappingForSheet(sheetName, jsonData);
+
+        // 显示内容区域
+        document.getElementById('emptyState').style.display = 'none';
+        document.getElementById('dataContent').style.display = 'block';
+        document.getElementById('fieldMappingSection').style.display = 'block';
+
+      } catch (error) {
+        console.error('显示工作表时出错:', error);
+        alert('显示工作表失败: ' + error.message);
+      }
+    }
+
+    /**
+     * 更新活动标签样式
+     * @param {string} activeSheetName - 当前活动的工作表名称
+     */
+    function updateActiveTab(activeSheetName) {
+      const tabs = document.querySelectorAll('.sheet-tab');
+      tabs.forEach(tab => {
+        tab.classList.remove('active');
+        if (tab.textContent === activeSheetName) {
+          tab.classList.add('active');
+        }
+      });
+    }
+
+    /**
+     * 显示数据统计信息
+     * @param {Array} data - 表格数据
+     */
+    function showStats(data) {
+      const statsContainer = document.getElementById('stats');
+      const rows = data.length;
+      const cols = data[0] ? data[0].length : 0;
+      const nonEmptyCells = data.flat().filter(cell => cell !== undefined && cell !== null && cell !== '').length;
+
+      statsContainer.innerHTML = `
+                <div class="stat-item">
+                    <div class="stat-number">${rows}</div>
+                    <div class="stat-label">总行数</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-number">${cols}</div>
+                    <div class="stat-label">总列数</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-number">${nonEmptyCells}</div>
+                    <div class="stat-label">非空单元格</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-number">${currentSheet}</div>
+                    <div class="stat-label">当前工作表</div>
+                </div>
+            `;
+    }
+
+    /**
+     * 渲染数据表格
+     * @param {Array} data - 表格数据
+     */
+    function renderTable(data) {
+      const tableHead = document.getElementById('tableHead');
+      const tableBody = document.getElementById('tableBody');
+
+      // 清空现有内容
+      tableHead.innerHTML = '';
+      tableBody.innerHTML = '';
+
+      if (data.length === 0) return;
+
+      // 创建表头
+      const headerRow = document.createElement('tr');
+      const maxCols = Math.max(...data.map(row => row.length));
+
+      for (let i = 0; i < maxCols; i++) {
+        const th = document.createElement('th');
+        th.textContent = data[0] && data[0][i] ? data[0][i] : `列 ${i + 1}`;
+        headerRow.appendChild(th);
+      }
+      tableHead.appendChild(headerRow);
+
+      // 创建数据行（跳过第一行作为表头）
+      for (let i = 1; i < data.length; i++) {
+        const row = document.createElement('tr');
+
+        for (let j = 0; j < maxCols; j++) {
+          const td = document.createElement('td');
+          const cellValue = data[i] && data[i][j] !== undefined ? data[i][j] : '';
+          td.textContent = formatCellValue(cellValue);
+          row.appendChild(td);
+        }
+
+        tableBody.appendChild(row);
+      }
+    }
+
+    /**
+     * 格式化单元格值
+     * @param {any} value - 单元格原始值
+     * @returns {string} 格式化后的值
+     */
+    function formatCellValue(value) {
+      if (value === null || value === undefined) {
+        return '';
+      }
+
+      // 如果是数字，保留适当的小数位
+      if (typeof value === 'number') {
+        return Number.isInteger(value) ? value.toString() : value.toFixed(2);
+      }
+
+      // 如果是日期
+      if (value instanceof Date) {
+        return value.toLocaleDateString('zh-CN');
+      }
+
+      return value.toString();
+    }
+
+    /**
+     * 显示空工作表状态
+     */
+    function showEmptySheet() {
+      document.getElementById('emptyState').innerHTML = `
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M19,3H5C3.9,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V5C21,3.9 20.1,3 19,3M19,19H5V5H19V19Z" />
+                </svg>
+                <h3>工作表为空</h3>
+                <p>当前工作表没有数据</p>
+            `;
+      document.getElementById('emptyState').style.display = 'block';
+      document.getElementById('dataContent').style.display = 'none';
+      document.getElementById('fieldMappingSection').style.display = 'none';
+    }
+
+    /**
+     * 显示或隐藏加载状态
+     * @param {boolean} show - 是否显示加载状态
+     */
+    function showLoading(show) {
+      const loading = document.getElementById('loading');
+      const emptyState = document.getElementById('emptyState');
+      const dataContent = document.getElementById('dataContent');
+
+      if (show) {
+        loading.style.display = 'block';
+        emptyState.style.display = 'none';
+        dataContent.style.display = 'none';
+      } else {
+        loading.style.display = 'none';
+      }
+    }
+
+    /**
+     * 将Excel数据转换为指定格式的数组
+     * @param {Array} data - Excel表格数据
+     * @returns {Array} 转换后的对象数组
+     */
+    function convertToObjectArray(data) {
+      if (data.length < 2) return [];
+
+      const headers = data[0]; // 第一行作为表头
+      const result = [];
+
+      // 从第二行开始处理数据
+      for (let i = 1; i < data.length; i++) {
+        const row = data[i];
+        if (!row || row.every(cell => cell === undefined || cell === null || cell === '')) continue; // 跳过空行
+
+        const obj = {};
+
+        // 根据表头映射数据
+        for (let j = 0; j < headers.length; j++) {
+          const header = headers[j];
+          const value = row[j];
+
+          // 处理值不为空的情况
+          if (value !== undefined && value !== null && value !== '') {
+            // 检查是否有自定义映射
+            if (header && customFieldMappings[header.toString().trim()]) {
+              const fieldName = customFieldMappings[header.toString().trim()];
+              if (fieldName && fieldName !== '') {
+                obj[fieldName] = formatFieldValue(fieldName, value);
+              }
+            }
+          }
+        }
+
+        // 只添加非空对象
+        if (Object.keys(obj).length > 0) {
+          result.push(obj);
+        }
+      }
+
+      return result;
+    }
+
+
+
+    /**
+     * 格式化字段值
+     * @param {string} fieldName - 字段名称
+     * @param {any} value - 原始值
+     * @returns {any} 格式化后的值
+     */
+    function formatFieldValue(fieldName, value) {
+      // 统一处理：保持原始值类型，如果是字符串则去除首尾空格
+      if (typeof value === 'string') {
+        return value.trim();
+      }
+      return value;
+    }
+
+    /**
+     * 导出数据为数组格式
+     */
+    function exportAsArray() {
+      if (!workbook || !currentSheet) {
+        alert('请先上传并选择一个工作表');
+        return;
+      }
+
+      try {
+        const worksheet = workbook.Sheets[currentSheet];
+        const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+
+        if (jsonData.length === 0) {
+          alert('当前工作表没有数据');
+          return;
+        }
+
+        const objectArray = convertToObjectArray(jsonData);
+
+        if (objectArray.length === 0) {
+          alert('没有找到有效的数据行');
+          return;
+        }
+
+        // 生成JavaScript数组代码
+        const arrayCode = 'const data = ' + JSON.stringify(objectArray, null, 2) + ';';
+
+        // 显示输出区域
+        document.getElementById('arrayOutput').style.display = 'block';
+        document.getElementById('arrayCode').textContent = arrayCode;
+
+        // 滚动到输出区域
+        document.getElementById('arrayOutput').scrollIntoView({ behavior: 'smooth' });
+
+        console.log('数组格式导出完成，共', objectArray.length, '条记录');
+
+      } catch (error) {
+        console.error('导出数组格式时出错:', error);
+        alert('导出失败: ' + error.message);
+      }
+    }
+
+    /**
+     * 复制数组代码到剪贴板
+     */
+    function copyArrayToClipboard() {
+      const arrayCode = document.getElementById('arrayCode').textContent;
+
+      if (!arrayCode) {
+        alert('请先导出数组格式');
+        return;
+      }
+
+      navigator.clipboard.writeText(arrayCode).then(() => {
+        // 临时改变按钮文本以显示成功状态
+        const copyBtn = document.getElementById('copyArrayBtn');
+        const originalText = copyBtn.innerHTML;
+        copyBtn.innerHTML = '✅ 已复制';
+
+        setTimeout(() => {
+          copyBtn.innerHTML = originalText;
+        }, 2000);
+
+      }).catch(err => {
+        console.error('复制失败:', err);
+        alert('复制失败，请手动选择代码复制');
+      });
+    }
+
+    /**
+     * 初始化导出功能按钮事件
+     */
+    function initializeExportButtons() {
+      document.getElementById('exportArrayBtn').addEventListener('click', exportAsArray);
+      document.getElementById('copyArrayBtn').addEventListener('click', copyArrayToClipboard);
+    }
+
+    // 自定义字段映射存储 - 每个工作表独立存储
+    let customFieldMappings = {};
+    let sheetFieldMappings = {}; // 存储每个工作表的字段映射
+
+    /**
+     * 初始化字段映射功能
+     */
+    function initializeFieldMapping() {
+      const toggleBtn = document.getElementById('toggleFieldMapping');
+      const content = document.getElementById('fieldMappingContent');
+      const addBtn = document.getElementById('addFieldMapping');
+      const resetBtn = document.getElementById('resetFieldMapping');
+
+      // 切换显示/隐藏配置面板
+      toggleBtn.addEventListener('click', function () {
+        const isHidden = content.style.display === 'none';
+        content.style.display = isHidden ? 'block' : 'none';
+        toggleBtn.textContent = isHidden ? '收起配置' : '展开配置';
+      });
+
+      // 添加新的字段映射
+      addBtn.addEventListener('click', addFieldMappingRow);
+
+      // 重置为默认映射
+      resetBtn.addEventListener('click', function () {
+        if (confirm(`确定要重置工作表"${currentSheet}"的字段映射为默认设置吗？`)) {
+          resetCurrentSheetFieldMapping();
+        }
+      });
+
+      // 字段映射将在切换工作表时自动初始化
+    }
+
+
+
+    /**
+     * 添加字段映射行
+     */
+    function addFieldMappingRow(originalField = '', mappedField = '') {
+      const container = document.getElementById('fieldMappingList');
+      const row = document.createElement('div');
+      row.style.cssText = 'display: flex; align-items: center; margin-bottom: 10px; gap: 10px;';
+
+      row.innerHTML = `
+        <input type="text" placeholder="原字段名（如：货号）" value="${originalField}" 
+               style="flex: 1; padding: 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 0.9rem;">
+        <span style="color: #6c757d;">→</span>
+        <input type="text" placeholder="映射字段名（如：barcode）" value="${mappedField}"
+               style="flex: 1; padding: 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 0.9rem;">
+        <button onclick="removeFieldMappingRow(this)" 
+                style="padding: 8px 12px; background: #dc3545; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 0.8rem;">
+          删除
+        </button>
+      `;
+
+      // 添加输入事件监听器
+      const inputs = row.querySelectorAll('input');
+      inputs.forEach(input => {
+        input.addEventListener('input', updateCustomMappings);
+      });
+
+      container.appendChild(row);
+    }
+
+    /**
+     * 删除字段映射行
+     * @param {HTMLElement} button - 删除按钮元素
+     */
+    function removeFieldMappingRow(button) {
+      button.parentElement.remove();
+      updateCustomMappings();
+    }
+
+    /**
+     * 更新自定义映射配置
+     */
+    function updateCustomMappings() {
+      const container = document.getElementById('fieldMappingList');
+      const rows = container.querySelectorAll('div');
+
+      customFieldMappings = {};
+
+      rows.forEach(row => {
+        const inputs = row.querySelectorAll('input');
+        const originalField = inputs[0].value.trim();
+        const mappedField = inputs[1].value.trim();
+
+        if (originalField && mappedField) {
+          customFieldMappings[originalField] = mappedField;
+        }
+      });
+
+      // 保存到当前工作表的映射配置中
+      if (currentSheet) {
+        sheetFieldMappings[currentSheet] = { ...customFieldMappings };
+      }
+    }
+
+    /**
+     * 更新字段映射列表显示
+     */
+    function updateFieldMappingList() {
+      const container = document.getElementById('fieldMappingList');
+      container.innerHTML = '';
+
+      // 添加现有映射
+      Object.entries(customFieldMappings).forEach(([original, mapped]) => {
+        addFieldMappingRow(original, mapped);
+      });
+
+      // 如果没有任何映射，添加一个空行
+      if (Object.keys(customFieldMappings).length === 0) {
+        addFieldMappingRow();
+      }
+    }
+
+    /**
+     * 更新指定工作表的字段映射配置
+     * @param {string} sheetName - 工作表名称
+     * @param {Array} jsonData - 工作表数据
+     */
+    function updateFieldMappingForSheet(sheetName, jsonData) {
+      // 保存当前工作表的字段映射
+      if (currentSheet && currentSheet !== sheetName) {
+        sheetFieldMappings[currentSheet] = { ...customFieldMappings };
+      }
+
+      // 获取当前工作表的表头
+      const headers = jsonData[0] || [];
+
+      // 如果该工作表已有保存的映射配置，则恢复
+      if (sheetFieldMappings[sheetName]) {
+        customFieldMappings = { ...sheetFieldMappings[sheetName] };
+      } else {
+        // 否则根据表头自动生成映射配置
+        customFieldMappings = generateAutoFieldMapping(headers);
+        sheetFieldMappings[sheetName] = { ...customFieldMappings };
+      }
+
+      // 更新字段映射列表显示
+      updateFieldMappingList();
+
+      // 更新字段映射区域的标题，显示当前工作表名称
+      updateFieldMappingSectionTitle(sheetName);
+    }
+
+    /**
+     * 根据表头自动生成字段映射
+     * @param {Array} headers - 表头数组
+     * @returns {Object} 自动生成的字段映射
+     */
+    function generateAutoFieldMapping(headers) {
+      const autoMapping = {};
+
+      headers.forEach((header, index) => {
+        if (header && header.toString().trim()) {
+          const headerStr = header.toString().trim();
+          // 默认映射为自身，显示所有字段
+          autoMapping[headerStr] = headerStr;
+        }
+      });
+
+      return autoMapping;
+    }
+
+    /**
+     * 更新字段映射区域的标题
+     * @param {string} sheetName - 当前工作表名称
+     */
+    function updateFieldMappingSectionTitle(sheetName) {
+      const titleElement = document.querySelector('#fieldMappingSection h4');
+      if (titleElement) {
+        const titleText = titleElement.childNodes[0];
+        titleText.textContent = `🔧 字段名称调整 (${sheetName})`;
+      }
+    }
+
+    /**
+     * 重置当前工作表的字段映射
+     */
+    function resetCurrentSheetFieldMapping() {
+      if (!currentSheet || !workbook) return;
+
+      try {
+        // 获取当前工作表的数据
+        const worksheet = workbook.Sheets[currentSheet];
+        const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+
+        if (jsonData.length > 0) {
+          // 重新生成自动映射
+          const headers = jsonData[0] || [];
+          customFieldMappings = generateAutoFieldMapping(headers);
+
+          // 保存到工作表映射配置中
+          sheetFieldMappings[currentSheet] = { ...customFieldMappings };
+
+          // 更新显示
+          updateFieldMappingList();
+        }
+      } catch (error) {
+        console.error('重置字段映射时出错:', error);
+        alert('重置失败: ' + error.message);
+      }
+    }
+
+
+
+    // 页面加载完成后初始化
+    document.addEventListener('DOMContentLoaded', function () {
+      initializeFileInput();
+      initializeExportButtons();
+      initializeFieldMapping();
+      console.log('Excel解析器初始化完成');
+    });
+  </script>
+</body>
+
+</html>
